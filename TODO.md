@@ -71,7 +71,7 @@
 - [x] Release workflow: tag v* builds and publishes app .bin, version.txt and a full flash image
 - [x] Repo public; v1.1.0 and v1.1.1 released; tested update (v1.1.0-dirty -> v1.1.1), rollback on power cycle during probation (with the "undone" message), and marked good after 5 min
 - [x] Countdown page in the rotation: days until Dec 1, 2027 ("Days until we get married"), digits in a 240 px Montserrat Bold font
-- [ ] Verify the countdown page on device
+- [x] Verify the countdown page on device (v1.2.0 via OTA)
 - [x] ~~Optional: show service alerts/detours via the TriMet Alerts API~~ Won't do. Arrivals responses already carry route-wide detours that would need filtering to our stops; not worth it for now
 
 ## 6. Docs
