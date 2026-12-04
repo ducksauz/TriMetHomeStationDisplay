@@ -68,6 +68,12 @@ bool trimet_time_in_window(int now_min, int start_min, int end_min);
 void trimet_format_time_of_day(int minutes, char *buf, size_t len);
 
 /*
+ * Calendar days from one date to another (negative if "to" is earlier).
+ * Months are 1-12. Works on dates, so DST changes do not matter.
+ */
+int trimet_days_between(int from_y, int from_m, int from_d, int to_y, int to_m, int to_d);
+
+/*
  * True if release version latest ("v1.2.0") is newer than running. Only a
  * full "vX.Y.Z" (optionally followed by "-...") counts as a version; anything
  * else, like a local build's "6b546e6-dirty", is treated as 0.0.0, so every

@@ -347,6 +347,19 @@ static void test_time_window(void)
     CHECK_STR(buf, "11:15 PM");
 }
 
+static void test_days_between(void)
+{
+    CHECK(trimet_days_between(2027, 12, 1, 2027, 12, 1) == 0);
+    CHECK(trimet_days_between(2027, 11, 30, 2027, 12, 1) == 1);
+    CHECK(trimet_days_between(2026, 12, 3, 2027, 12, 1) == 363);
+    CHECK(trimet_days_between(2026, 12, 1, 2027, 12, 1) == 365);
+    CHECK(trimet_days_between(2027, 12, 2, 2027, 12, 1) == -1);
+    CHECK(trimet_days_between(2027, 2, 28, 2027, 3, 1) == 1);
+    CHECK(trimet_days_between(2028, 2, 28, 2028, 3, 1) == 2);   /* leap year */
+    CHECK(trimet_days_between(2027, 12, 31, 2028, 1, 1) == 1);
+    CHECK(trimet_days_between(2027, 3, 13, 2027, 3, 15) == 2);  /* across DST */
+}
+
 static void test_version(void)
 {
     /* Local builds are versioned from git describe; even a hash that starts
@@ -390,6 +403,7 @@ int main(void)
     test_parse_id_list();
     test_select_and_eta();
     test_time_window();
+    test_days_between();
     test_version();
 
     printf("%d checks, %d failures\n", checks, failures);

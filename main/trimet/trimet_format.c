@@ -202,6 +202,24 @@ bool trimet_time_in_window(int now_min, int start_min, int end_min)
     return now_min >= start_min || now_min < end_min;   /* wraps past midnight */
 }
 
+/* Days since 1970-01-01 in the proleptic Gregorian calendar (Howard
+ * Hinnant's days_from_civil). */
+static long days_from_civil(int y, int m, int d)
+{
+    long era, yoe, doy;
+
+    y -= m <= 2;
+    era = (y >= 0 ? y : y - 399) / 400;
+    yoe = y - era * 400;
+    doy = (153L * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    return era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+}
+
+int trimet_days_between(int from_y, int from_m, int from_d, int to_y, int to_m, int to_d)
+{
+    return (int)(days_from_civil(to_y, to_m, to_d) - days_from_civil(from_y, from_m, from_d));
+}
+
 /* "v1.2.3" -> 1.2.3 packed into one comparable number; 0 if not a version. */
 static uint32_t version_key(const char *v)
 {

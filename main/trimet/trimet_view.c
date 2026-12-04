@@ -1,6 +1,7 @@
 #include "trimet_view.h"
 
 #include <inttypes.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -40,6 +41,13 @@
 #define COLOR_ERROR     0xE5534B
 #define COLOR_DOT_OFF   0x3A4048
 #define COLOR_ACCENT    0x1F6FEB
+
+/* Countdown page: days until the wedding (local date). */
+#define COUNTDOWN_YEAR  2027
+#define COUNTDOWN_MONTH 12
+#define COUNTDOWN_DAY   1
+
+LV_FONT_DECLARE(ui_font_countdown);   /* Montserrat Bold 240 px, digits and '-' */
 
 static const char *TAG = "trimet-view";
 
@@ -81,6 +89,7 @@ typedef struct {
 
 typedef struct {
     const char     *title;
+    bool            countdown;      /* the wedding countdown, not arrivals */
     trimet_mode_t   mode;
     uint32_t        stops[STOPS_PER_PAGE];
     int             stop_count;
@@ -98,6 +107,8 @@ static lv_obj_t  *s_status;
 static lv_obj_t  *s_legend;
 static lv_obj_t  *s_dots[MAX_PAGES];
 static lv_timer_t *s_rotate_timer;
+static lv_obj_t  *s_cd_days;        /* countdown page */
+static lv_obj_t  *s_cd_caption;
 static lv_obj_t  *s_setup;          /* "enter your App ID" panel */
 static lv_obj_t  *s_setup_title;
 static lv_obj_t  *s_setup_body;
@@ -295,6 +306,41 @@ static bool render_setup(const trimet_client_status_t *st)
     return true;
 }
 
+/* Days until the wedding, or INT_MIN while the clock is not set yet. */
+static int countdown_days(void)
+{
+    time_t now = time(NULL);
+    struct tm tm;
+
+    localtime_r(&now, &tm);
+    if (tm.tm_year + 1900 < 2024) {     /* only once SNTP has set the clock */
+        return INT_MIN;
+    }
+    return trimet_days_between(tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+                               COUNTDOWN_YEAR, COUNTDOWN_MONTH, COUNTDOWN_DAY);
+}
+
+static void render_countdown(void)
+{
+    int days = countdown_days();
+    char buf[12];
+
+    if (days == INT_MIN) {
+        set_text(s_cd_days, "--");
+    } else {
+        snprintf(buf, sizeof(buf), "%d", days > 0 ? days : 0);
+        set_text(s_cd_days, buf);
+    }
+    set_hidden(s_cd_days, days == 0);
+    if (days == 0) {
+        set_text(s_cd_caption, "We get married today!");
+    } else if (days == 1) {
+        set_text(s_cd_caption, "Day until we get married");
+    } else {
+        set_text(s_cd_caption, "Days until we get married");
+    }
+}
+
 static void render(void)
 {
     trimet_client_status_t st;
@@ -303,9 +349,29 @@ static void render(void)
     int64_t now_ms = 0;
     bool any_scheduled = false;
 
-    if (render_setup(&st)) {
+    bool setup = render_setup(&st);
+    bool countdown = !setup && page->countdown;
+
+    /* The countdown page has no header or status line. */
+    set_hidden(s_title, countdown);
+    set_hidden(s_clock, countdown);
+    set_hidden(s_status, countdown);
+    for (int i = 0; i < s_page_count; i++) {
+        set_bg_color(s_dots[i], i == s_page ? COLOR_TEXT : COLOR_DOT_OFF);
+    }
+
+    if (setup) {
         render_status(have_data, &st);
         render_clock();
+        return;
+    }
+
+    for (int i = 0; i < s_page_count; i++) {
+        set_hidden(s_pages[i].cont, i != s_page);
+    }
+    if (countdown) {
+        set_hidden(s_legend, true);
+        render_countdown();
         return;
     }
 
@@ -315,10 +381,6 @@ static void render(void)
     }
 
     set_text(s_title, page->title);
-    for (int i = 0; i < s_page_count; i++) {
-        set_bg_color(s_dots[i], i == s_page ? COLOR_TEXT : COLOR_DOT_OFF);
-        set_hidden(s_pages[i].cont, i != s_page);
-    }
     for (int i = 0; i < page->stop_count; i++) {
         render_section(page, &page->sections[i], page->stops[i], have_data, now_ms, &any_scheduled);
     }
@@ -333,9 +395,18 @@ static void show_page(int page)
     render();
 }
 
+/* The next page, skipping the countdown once the date has passed. */
 static int next_page(void)
 {
-    return s_page_count > 0 ? (s_page + 1) % s_page_count : 0;
+    int p = s_page;
+
+    for (int i = 0; i < s_page_count; i++) {
+        p = (p + 1) % s_page_count;
+        if (!s_pages[p].countdown || countdown_days() >= 0) {
+            return p;
+        }
+    }
+    return 0;
 }
 
 /* ---- events and timers (run in the LVGL task, lock held) ---- */
@@ -439,8 +510,37 @@ static void build_section(page_t *page, section_t *sec, int index)
     }
 }
 
+/* Number and caption, centered together above the footer. */
+static void build_countdown(page_t *page)
+{
+    const lv_coord_t num_h = lv_font_get_line_height(&ui_font_countdown);
+    const lv_coord_t cap_h = lv_font_get_line_height(&lv_font_montserrat_32);
+    const lv_coord_t gap = 22;
+    const lv_coord_t top = (BODY_BOTTOM - (num_h + gap + cap_h)) / 2;
+
+    page->cont = plain_obj(s_scr);
+    lv_obj_set_size(page->cont, SCREEN_W, BODY_BOTTOM);
+    lv_obj_add_flag(page->cont, LV_OBJ_FLAG_HIDDEN);
+
+    s_cd_days = make_label(page->cont, &ui_font_countdown, COLOR_TEXT);
+    lv_obj_set_width(s_cd_days, SCREEN_W);
+    lv_label_set_long_mode(s_cd_days, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_align(s_cd_days, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_letter_space(s_cd_days, -6, 0);   /* three digits fit in 480 px */
+    lv_obj_set_pos(s_cd_days, 0, top);
+
+    s_cd_caption = make_label(page->cont, &lv_font_montserrat_32, COLOR_SUBTLE);
+    lv_obj_set_width(s_cd_caption, SCREEN_W - 2 * MARGIN);
+    lv_obj_set_style_text_align(s_cd_caption, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(s_cd_caption, MARGIN, top + num_h + gap);
+}
+
 static void build_page(page_t *page)
 {
+    if (page->countdown) {
+        build_countdown(page);
+        return;
+    }
     page->cont = plain_obj(s_scr);
     lv_obj_set_pos(page->cont, 0, SECTION_Y0);
     lv_obj_set_size(page->cont, SCREEN_W, BODY_BOTTOM - SECTION_Y0);
@@ -470,6 +570,9 @@ static void init_pages(void)
 {
     add_pages("Streetcar", TRIMET_MODE_STREETCAR, CONFIG_TRIMET_STREETCAR_STOP_IDS);
     add_pages("MAX Light Rail", TRIMET_MODE_LIGHT_RAIL, CONFIG_TRIMET_MAX_STOP_IDS);
+    if (s_page_count > 0 && s_page_count < MAX_PAGES) {
+        s_pages[s_page_count++].countdown = true;
+    }
     s_page = 0;
 }
 
