@@ -44,8 +44,8 @@
 
 /* Countdown page: days until the wedding (local date). */
 #define COUNTDOWN_YEAR  2027
-#define COUNTDOWN_MONTH 12
-#define COUNTDOWN_DAY   1
+#define COUNTDOWN_MONTH 11
+#define COUNTDOWN_DAY   21
 
 LV_FONT_DECLARE(ui_font_countdown);   /* Montserrat Bold 240 px, digits and '-' */
 

@@ -133,7 +133,7 @@ Stops are shown 2 per page, with up to 3 arrivals per stop in the next 60 min. A
 1. **Streetcar**: NW 10th & Glisan, NW 11th & Glisan
 2. **MAX**: Union Station (5th & Glisan, 6th & Hoyt): Yellow, Orange
 3. **MAX**: Old Town/Chinatown, both directions: Red, Blue
-4. **Countdown**: days until December 1, 2027 in large digits, captioned "Days until we get married" (no header or status line). The date is set with `COUNTDOWN_*` in `main/trimet/trimet_view.c`. The page is skipped until the clock is set, and again after the date passes. The digits are a Montserrat Bold 240 px font (`main/ui/ui_font_countdown.c`, digits and `-` only), made with lv_font_conv `--bpp 4 --size 240 -r 0x2D,0x30-0x39 --no-compress`
+4. **Countdown**: days until November 21, 2027 in large digits, captioned "Days until we get married" (no header or status line). The date is set with `COUNTDOWN_*` in `main/trimet/trimet_view.c`. The page is skipped until the clock is set, and again after the date passes. The digits are a Montserrat Bold 240 px font (`main/ui/ui_font_countdown.c`, digits and `-` only), made with lv_font_conv `--bpp 4 --size 240 -r 0x2D,0x30-0x39 --no-compress`
 
 
 ```
